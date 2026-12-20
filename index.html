@@ -405,6 +405,11 @@ const graceTxt=g=>LANG==='en'?GRACE_EN[g.id]:g;
 const BLACK=(()=>{const q=new URLSearchParams(location.search);
   if(q.has('blackweek'))return q.get('blackweek')!=='0';
   const now=new Date();return now>=new Date(2026,10,23)&&now<new Date(2026,10,30);})();
+/* il Natale (21 dicembre 2026 – 6 gennaio 2027): neve, lucine, cappello rosso, grazie incartate e
+   "Tu scendi dalle stelle". Per provarlo ?natale, per spegnerlo ?natale=0. Il codice è in fondo, sezione 23 */
+const NATALE=(()=>{const q=new URLSearchParams(location.search);
+  if(q.has('natale'))return q.get('natale')!=='0';
+  const now=new Date();return now>=new Date(2026,11,21)&&now<new Date(2027,0,7);})();
 const graceDur=g=>g.dur*(BLACK?2:1);
 const graceDesc=g=>BLACK?graceTxt(g).desc.replace(/(\d+) s\b/,(m,n)=>`${n*2} s`):graceTxt(g).desc;
 
@@ -2493,6 +2498,9 @@ function titleCard(){
     ${BLACK?`<div class="bw">${L('BLACK WEEK A SETTEVIZI','BLACK WEEK IN SETTEVIZI')}<span>${L(
       'Grazie in offerta: durano il doppio fino al 29 novembre. Batti il tuo record!',
       'Graces on sale: they last twice as long until 29 November. Beat your record!')}</span></div>`:''}
+    ${NATALE?`<div class="bw">${L('NATALE A SETTEVIZI','CHRISTMAS IN SETTEVIZI')}<span>${L(
+      'Neve, lucine e qualche grazia incartata: aprila e scopri cosa c\'è dentro. Fino al 6 gennaio.',
+      'Snow, lights and a few wrapped graces: open one and see what\'s inside. Until 6 January.')}</span></div>`:''}
     <p>${L(`Settant'anni, <b>tre vite</b> e zero pazienza. Suor Gertrude attraversa <b>Settevizi</b>
        e i peccati si tolgono di mezzo. O ci prova.`,
        `Seventy years old, <b>three lives</b> and zero patience. Sister Gertrude crosses <b>Settevizi</b>,
@@ -3212,6 +3220,137 @@ function drawSheet(){                         // solo per le prove: ?sheet mostr
   text(cx,'ABCDEFGHIJKLMNOPQRSTUVWXYZ',60,y+4,'#ffffff');text(cx,"0123456789 !?:.,'-+/x%",60,y+12,'#ffffff');
   text(cx,'PREGHIERA',60,y+22,'#f6c945',{sc:2,outline:'#140c1c'});
 }
+
+/* ==========================================================================
+   23. IL NATALE A SETTEVIZI (21 dicembre – 6 gennaio, vedi NATALE)
+   Neve che cade e si posa sul marciapiede, lucine sui lampioni e sugli alberelli, un abete
+   addobbato, il cappello rosso di Gertrude, qualche grazia in un pacchetto regalo e
+   "Tu scendi dalle stelle" (Sant'Alfonso Maria de' Liguori, 1754: pubblico dominio) come la suonano
+   gli zampognari: bordone, ciaramella e sonagli. Tutto qui: sopra c'è il gioco di sempre.
+   ========================================================================== */
+if(NATALE)(()=>{
+/* la neve al posto della pioggia: fiocchi a tre profondità, i più vicini più grandi e più veloci */
+let flakes=[];
+const flake=(x,y)=>{const z=0.3+Math.random()*0.7;return{x,y,z,ph:Math.random()*6.28};};
+const gameUpdate=update;
+update=dt=>{gameUpdate(dt);
+  rainT=0;rainWait=999;                                  // a Natale non piove: nevica
+  if(flakes.length<Math.round(LW*LH/950))for(let i=flakes.length,n=Math.round(LW*LH/950);i<n;i++)flakes.push(flake(Math.random()*(LW+20),Math.random()*LH));
+  const v=state==='run'?speedNow*worldMul:0;
+  for(const f of flakes){f.ph+=dt*(1+f.z);
+    f.y+=(7+16*f.z)*dt;f.x+=(Math.sin(f.ph)*6-v*0.35*f.z)*dt;
+    if(f.y>LH+2){f.y=-2;f.x=Math.random()*(LW+20);}
+    if(f.x<-4)f.x+=LW+12;}
+  for(const g of gifts)if(g.got){                       // il pacchetto si apre: coriandoli di carta e il nome della grazia
+    banner.t=L('REGALO: ','GIFT: ')+banner.t;
+    burst(NUN.x+8,NUN.fy-12,['#c8283c','#2e8a4a','#f6c945','#f4ecdc'],18,{vmax:110,grav:120,life:0.9});}
+  gifts=graces.filter(p=>p.gift);};
+const gameRain=drawRain;
+drawRain=()=>{gameRain();
+  const c=NIGHT>0.5?'#e8eeff':'#ffffff';
+  for(const f of flakes){cx.globalAlpha=0.45+0.45*f.z;const x=Math.round(f.x), y=Math.round(f.y);
+    if(f.z>0.78)px(cx,x,y,2,2,c);else px(cx,x,y,1,1,c);}
+  cx.globalAlpha=1;};
+/* la neve posata: una riga bianca sul bordo del marciapiede e qualche mucchietto che scorre con la strada */
+const gameWet=drawWet;
+drawWet=()=>{gameWet();
+  cx.globalAlpha=0.75;px(cx,0,GROUND,LW,1,NIGHT>0.5?'#c8d0e8':'#f4f8ff');
+  for(const x0 of tileXs(53,1))for(const[dx,w]of[[6,4],[29,3],[41,2]]){px(cx,x0+dx,GROUND-1,w,1,NIGHT>0.5?'#c8d0e8':'#f4f8ff');}
+  cx.globalAlpha=1;};
+
+/* le lucine: festoni tra un lampione e l'altro e lampadine sulle chiome degli alberelli; di notte brillano */
+const BULB=['#ff3a4a','#4aff7a','#f6c945','#5aa0ff'];
+const bulb=(x,y,i)=>{const on=(Math.floor(frameT*2.2)+i)%3!==0, c=BULB[i%4];
+  if(on&&NIGHT>0.2){cx.globalAlpha=0.3*NIGHT;pxCircle(cx,x,y,2,c);cx.globalAlpha=1;}
+  px(cx,x,y,1,1,on?c:'#3a2a3a');};
+/* l'abete addobbato, con la stella in cima: ogni tanto tra i lampioni */
+const ABETE=sprite([
+  '.......Y.......','......GYG......','.......G.......','......vvV......','.....vvvVV.....','....vlvvvVV....',
+  '......vvV......','.....vvvvV.....','....vlvvvvVV...','...vlvvvvvvVV..','.....vvvvV.....','....vvvvvvV....',
+  '...vlvvvvvvVV..','..vlvvvvvvvvVV.','.vlvvvvvvvvvvVV','....vvvvvvV....','...vlvvvvvvV...','..vlvvvvvvvvV..',
+  '.vvvvvvvvvvvvV.','......TTT......','....KgggggK....','....KgggggK....'],{V:'#163a22',v:'#245a32',l:'#3e7a44',T:'#4a2a1a'});
+const ABETE_N=silhouette(ABETE,'#06040a');
+const ABETE_LUCI=[[5,5],[9,7],[7,10],[4,12],[10,12],[8,14],[3,14],[11,16],[6,17],[9,18],[3,18],[12,18]];
+const gameNearFx=drawNearFx;
+drawNearFx=()=>{gameNearFx();
+  const it=LAY.near.items, NW=LAY.near.day.width, lamps=[];
+  for(const x0 of tileXs(NW,NEAR_F))for(const o of it){const x=x0+o.x;
+    if(o.type==='lamp')lamps.push(x+1);
+    else if(o.type==='tree'&&x>-16&&x<LW+16)
+      [[-6,-19],[-2,-25],[3,-28],[7,-21],[1,-17],[-3,-22],[5,-15],[9,-24]].forEach(([dx,dy],i)=>bulb(x+dx,GROUND+dy,i+o.s));}
+  lamps.sort((a,b)=>a-b);
+  for(let i=1;i<lamps.length;i++){const a=lamps[i-1], b=lamps[i], d=b-a;
+    if(d>420||b<-4||a>LW+4)continue;
+    const y0=GROUND-35, sag=Math.min(12,d*0.06), yy=t=>Math.round(y0+sag*4*t*(1-t));
+    for(let x=Math.max(a,-1);x<=Math.min(b,LW+1);x++)px(cx,x,yy((x-a)/d)-1,1,1,'#1a1016');   // il filo
+    const n=Math.max(2,Math.floor(d/6));
+    for(let k=1;k<n;k++){const t=k/n;bulb(Math.round(a+d*t),yy(t),k+i);}}
+  for(const x0 of tileXs(331,NEAR_F)){const x=x0+150;if(x<-16||x>LW+16)continue;
+    const y=GROUND-ABETE.height;
+    if(NIGHT>0.2){cx.globalAlpha=0.12*NIGHT;pxCircle(cx,x+7,y+11,14,'#ffd07a');cx.globalAlpha=1;}
+    cx.drawImage(ABETE,x,y);if(NIGHT>0){cx.globalAlpha=0.3*NIGHT;cx.drawImage(ABETE_N,x,y);cx.globalAlpha=1;}
+    if(NIGHT>0.3){cx.globalAlpha=0.35*NIGHT;pxCircle(cx,x+7,y+1,3,'#fff2b0');cx.globalAlpha=1;}
+    px(cx,x+7,y,1,1,'#fff2b0');
+    ABETE_LUCI.forEach(([dx,dy],i)=>bulb(x+dx,y+dy,i));}};
+
+/* il cappello rosso di Gertrude, col pon pon che le ricade dietro */
+const CAPPELLO=sprite([
+  'WW...........','WWRR.........','.RRRRr.......','...RRRRrr....','...RRRRRRrr..','.WWWWWWWWWWWW','.WWWWWWWWWWWW'],
+  {R:'#d0283c',r:'#8a1a2a',W:'#f4ecdc'});
+const CAPPELLO_K=outlined(CAPPELLO,'#140c1c');
+const gameNun=drawNun;
+drawNun=()=>{gameNun();
+  if(NUN.dead||on('tiny')||(invuln>0&&Math.floor(frameT*14)%2===0))return;
+  const s=nunSize(), fr=Math.floor(NUN.anim)%4, bob=NUN.onGround&&fr%2===1?-1:0;
+  const x=Math.round(NUN.x)+2, y=Math.round(NUN.fy-s.h+bob)-5;
+  cx.drawImage(CAPPELLO_K,x-1,y-1);cx.drawImage(CAPPELLO,x,y);};
+
+/* le grazie incartate: una su tre arriva in un pacchetto rosso o verde col fiocco d'oro; dentro c'è una grazia
+   qualunque, che si scopre solo prendendola (l'annuncio dice REGALO: e il nome) */
+const PACCO=['..G...G....','.GYG.GYG...','..GGGGG....','KKKKKGKKKKK','KRRRRGRRRRK','KRRRRGRRRRK','KGGGGGGGGGK',
+             'KRRRRGRRRRK','KRRRRGRRRRK','KrrrrGrrrrK','KKKKKKKKKKK'];
+const PACCHI=[{R:'#d0283c',r:'#8a1a2a'},{R:'#2e8a4a',r:'#1c5a2e'}].map(o=>{const b=sprite(PACCO,o);
+  return{base:b,glow:outlined(b,'#fff2b0'),glow2:outlined(b,'#b5812c')};});
+let gifts=[];
+const gameAddGrace=addGrace;
+addGrace=(x,cy)=>{const n=graces.length;gameAddGrace(x,cy);
+  if(graces.length>n&&Math.random()<0.34){const p=graces[graces.length-1];p.gift=1+(Math.random()<0.5?1:0);}};
+const gameGrace=drawGrace;
+drawGrace=p=>{if(!p.gift)return gameGrace(p);
+  const S=PACCHI[p.gift-1], bob=Math.round(Math.sin(p.t*3)*2), cxm=Math.round(p.x), cym=Math.round(p.y)+bob;
+  cx.globalAlpha=0.16+0.08*Math.sin(p.t*5);pxCircle(cx,cxm,cym,8,'#fff2b0');cx.globalAlpha=1;
+  const img=Math.floor(frameT*4+p.t)%3===0?S.glow2:S.glow;
+  cx.drawImage(img,cxm-Math.floor(img.width/2),cym-Math.floor(img.height/2));};
+
+/* la musica: "Tu scendi dalle stelle" in 6/8, in do maggiore. La melodia [nota, ottavi] è quella tradizionale;
+   sotto, il bordone della zampogna (do e sol), il basso sul primo e quarto ottavo, i sonagli. Accelera con la corsa */
+const N={do:72,re:74,mi:76,fa:77,sol:79,la:81,_:0};
+const BAR=s=>s.split(' ').map(t=>{const[n,l]=t.split(':');return[N[n],+l];});
+const XM=[                                           // [battuta, accordo]
+  ['sol:2 la:1 sol:2 fa:1','C'],['fa:1 mi:4 re:1','C'],['mi:1 fa:1 sol:1 sol:1 fa:1 mi:1','G'],['re:3 mi:1 re:2','G'],
+  ['mi:1 fa:2 mi:1 re:2','G'],['la:2 sol:1 la:1 sol:1 fa:1','F'],['mi:1 re:1 mi:4','C'],['mi:1 re:2 mi:1 fa:1 mi:1','G'],
+  ['re:2 la:2 sol:1 la:1','F'],['sol:1 fa:1 mi:1 re:1 do:2','C'],
+  ['mi:1 fa:1 sol:1 fa:2 fa:1','C'],['re:1 mi:1 fa:1 mi:2 mi:1','G'],['mi:1 fa:1 sol:1 fa:2 fa:1','C'],['re:1 mi:1 fa:1 mi:2 re:1','G'],
+  ['mi:1 fa:1 sol:1 sol:1 fa:1 mi:1','G'],['re:3 mi:1 re:2','G'],['mi:1 fa:2 mi:1 re:2','G'],['la:2 sol:1 la:1 sol:1 fa:1','F'],
+  ['mi:1 re:1 mi:4','C'],['mi:1 re:2 mi:1 fa:2','G'],['mi:1 re:2 la:2 sol:1','F'],['la:1 sol:1 fa:1 mi:1 re:2','G'],['do:5 sol:1','C']];
+const ROOT={C:36,G:43,F:41}, MEL=[], HAR=[];
+for(const[b,h]of XM){let i=0;for(const[n,l]of BAR(b)){MEL[MEL.length]=n?[n,l]:null;for(let k=1;k<l;k++)MEL.push(null);i+=l;}
+  HAR.push(h);}
+music.tick=function(){if(!AC||!this.bus)return;
+  while(this.next<AC.currentTime+0.2){
+    const st=this.step%MEL.length, bi=Math.floor(st/6), pos=st%6, bus=this.bus, t=this.next;
+    const e=0.27/Math.sqrt(speedNow/BASE_SPEED);                // un ottavo: la pastorale, più svelta con la corsa
+    if(pos===0){                                                  // il bordone della zampogna, una battuta alla volta
+      for(const n of[48,55])voice(midi(n),e*6,{at:t,atk:0.06,rel:0.25,vol:0.012,lp:900,osc:[['sawtooth',1,0],['square',1,5]],bus});
+      tone(110,0.14,{at:t,type:'sine',slide:0.45,vol:0.06,bus});}
+    if(pos===0||pos===3){const r=ROOT[HAR[bi]]+(pos===3?7:0);    // il basso: fondamentale e quinta
+      voice(midi(r),e*2.4,{at:t,atk:0.004,rel:0.2,vol:0.075,lp:600,osc:[['triangle',1,0],['sine',1,0]],bus});}
+    noise(pos%3===0?0.06:0.03,pos%3===0?0.012:0.006,t,bus);       // i sonagli
+    const m=MEL[st];                                              // la ciaramella, con un filo d'eco
+    if(m){const f=midi(m[0]), dd=e*m[1]*0.92, cia={atk:0.02,rel:0.1,lp:2400,q:1,vib:5.5,osc:[['square',1,0],['triangle',2,3]],bus};
+      voice(f,dd,{...cia,at:t,vol:0.024});voice(f,dd,{...cia,at:t+e*1.5,vol:0.005});}
+    this.next+=e;this.step=(this.step+1)%MEL.length;}};
+})();
 
 buildSprites();
 SPR.cross=buildCross();
